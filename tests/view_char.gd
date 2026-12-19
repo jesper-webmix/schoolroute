@@ -28,9 +28,10 @@ func _init() -> void:
 	r.add_child(ground)
 	var scene := load("res://assets/models_game/human.glb") as PackedScene
 	var shots := [["idle", 0.5], ["walk", 0.12], ["run", 0.1], ["jump", 0.45]]
-	var x := -2.7
+	var x := -2.4
 	for s in shots:
 		var h := scene.instantiate()
+		HeroLook.apply(h)
 		h.position = Vector3(x, 0, 0)
 		h.rotation.y = PI
 		r.add_child(h)
@@ -40,10 +41,10 @@ func _init() -> void:
 			ap.play(s[0])
 			ap.seek(s[1], true)
 			ap.pause()
-		x += 1.8
+		x += 1.6
 	var cam := Camera3D.new()
 	r.add_child(cam)
-	cam.look_at_from_position(Vector3(0.0, 1.15, 4.2), Vector3(0, 0.9, 0))
+	cam.look_at_from_position(Vector3(0.0, 1.1, 3.9), Vector3(0, 0.95, 0))
 	for i in 6:
 		await process_frame
 	await create_timer(1.0).timeout

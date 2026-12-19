@@ -9,29 +9,31 @@ scene = bpy.context.scene
 scene.render.fps = 24
 
 # ---------- materialen ----------
-def material(name, rgb, rough=0.85):
+def material(name, rgb, rough=0.85, metal=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (rgb[0], rgb[1], rgb[2], 1)
     b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
     return m
 
 MATS = {
-    "skin": material("skin", (0.62, 0.40, 0.28)),
+    "skin": material("skin", (0.62, 0.40, 0.28), 0.6),
     "tunic": material("tunic", (0.16, 0.20, 0.12)),
     "trousers": material("trousers", (0.10, 0.08, 0.07)),
     "boots": material("boots", (0.07, 0.045, 0.03)),
     "leather": material("leather", (0.18, 0.10, 0.05)),
     "hair": material("hair", (0.06, 0.04, 0.03)),
     "eye": material("eye", (0.02, 0.02, 0.02), 0.3),
+    "sclera": material("sclera", (0.8, 0.78, 0.72), 0.4),
+    "lips": material("lips", (0.45, 0.25, 0.22), 0.5),
+    "metal": material("metal", (0.45, 0.46, 0.48), 0.38, 1.0),
 }
-MAT_IDX = {k: i for i, k in enumerate(MATS)}
 
-# ---------- onderdelen ----------
-PARTS = []  # (naam, object, toegestane botten)
+PARTS = []  # (naam, object, toegestane botten, materiaal)
 
-def finish(name, bm, mat, bones, center=Vector((0, 0, 0))):
+def _new_obj(name, bm, mat, bones):
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -40,36 +42,41 @@ def finish(name, bm, mat, bones, center=Vector((0, 0, 0))):
     me.materials.append(MATS[mat])
     vg = ob.vertex_groups.new(name="part_" + name)
     vg.add([v.index for v in me.vertices], 1.0, "REPLACE")
-    bpy.context.view_layer.objects.active = ob
-    ob.select_set(True)
-    mod = ob.modifiers.new("sub", "SUBSURF")
-    mod.levels = 1
-    bpy.ops.object.modifier_apply(modifier="sub")
-    ob.select_set(False)
     PARTS.append((name, ob, bones, mat))
     return ob
 
-def cone(name, p0, p1, r0, r1, mat, bones, segs=10, squash=1.0):
+def cone(name, p0, p1, r0, r1, mat, bones, segs=12, squash=1.0):
     p0, p1 = Vector(p0), Vector(p1)
     d = p1 - p0
     bm = bmesh.new()
     q = Vector((0, 0, 1)).rotation_difference(d)
     m = Matrix.Translation((p0 + p1) / 2) @ q.to_matrix().to_4x4()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r0, radius2=r1, depth=d.length, matrix=m)
-    if squash != 1.0:
-        c = (p0 + p1) / 2
-        for v in bm.verts:
-            v.co.y = c.y + (v.co.y - c.y) * squash
-    return finish(name, bm, mat, bones)
+    return _new_obj(name, bm, mat, bones)
 
-def ball(name, c, r, mat, bones, scale=(1, 1, 1), segs=10):
+def ball(name, c, r, mat, bones, scale=(1, 1, 1), segs=14):
     bm = bmesh.new()
     m = Matrix.Translation(c) @ Matrix.Diagonal((scale[0], scale[1], scale[2], 1))
-    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=segs - 2, radius=r, matrix=m)
-    return finish(name, bm, mat, bones)
+    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=max(segs // 2, 5), radius=r, matrix=m)
+    return _new_obj(name, bm, mat, bones)
 
-def loft(name, rings, mat, bones, segs=14, caps=True):
-    """Doorlopende vorm: rings = [(middelpunt, rx, ry), ...] langs de lengte."""
+def resample(rings, sub):
+    """Catmull-Rom over (middelpunt, rx, ry): meer ringen, gladdere vorm."""
+    n = len(rings)
+    out = []
+    for i in range(n - 1):
+        p0, p1, p2, p3 = rings[max(i - 1, 0)], rings[i], rings[i + 1], rings[min(i + 2, n - 1)]
+        for k in range(sub):
+            t = k / sub
+            def cr(a, b, c, d):
+                return 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3)
+            c = Vector(tuple(cr(p0[0][j], p1[0][j], p2[0][j], p3[0][j]) for j in range(3)))
+            out.append((c, cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2])))
+    out.append(rings[-1])
+    return out
+
+def loft(name, rings, mat, bones, segs=20, caps=True, sub=3):
+    rings = resample([(Vector(c), rx, ry) for c, rx, ry in rings], sub) if sub > 1 else [(Vector(c), rx, ry) for c, rx, ry in rings]
     bm = bmesh.new()
     grid = []
     for c, rx, ry in rings:
@@ -86,40 +93,60 @@ def loft(name, rings, mat, bones, segs=14, caps=True):
         bm.faces.new(grid[0])
         bm.faces.new(list(reversed(grid[-1])))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    ob = bpy.data.objects.new(name, me)
-    scene.collection.objects.link(ob)
-    me.materials.append(MATS[mat])
-    vg = ob.vertex_groups.new(name="part_" + name)
-    vg.add([v.index for v in me.vertices], 1.0, "REPLACE")
-    PARTS.append((name, ob, bones, mat))
-    return ob
+    return _new_obj(name, bm, mat, bones)
 
 for s, sx in (("L", 1), ("R", -1)):
     X = 0.22 * sx; Xl = 0.095 * sx
-    arm_rings = [((X * 0.98, 0, 1.45), .058, .058), ((X, 0, 1.40), .064, .062), ((X, 0, 1.30), .056, .055), ((X, 0, 1.20), .048, .048),
-                 ((X, 0, 1.14), .045, .046), ((X, 0, 1.04), .045, .043), ((X, 0, 0.92), .038, .037), ((X, 0, 0.86), .034, .033)]
-    loft("arm_" + s, arm_rings, "tunic", [f"upper_arm.{s}", "chest", f"forearm.{s}", f"hand.{s}"], segs=10)
-    ball("hand_" + s, (X, 0, 0.80), 0.05, "skin", [f"hand.{s}", f"forearm.{s}"], (0.9, 1.1, 1.25), segs=8)
-    thigh = [((Xl, 0, 1.02), .100, .105), ((Xl, 0, 0.92), .098, .100), ((Xl, 0, 0.78), .086, .088), ((Xl, 0, 0.64), .075, .076), ((Xl, 0, 0.54), .068, .068), ((Xl, 0, 0.49), .066, .066)]
-    loft("thigh_" + s, thigh, "trousers", [f"thigh.{s}", "hips", f"shin.{s}"], segs=12)
-    shin = [((Xl, 0, 0.55), .068, .068), ((Xl, 0, 0.45), .064, .067), ((Xl, 0, 0.33), .055, .060), ((Xl, 0, 0.20), .048, .052), ((Xl, 0, 0.10), .052, .054), ((Xl, 0, 0.06), .050, .052)]
-    loft("shin_" + s, shin, "boots", [f"shin.{s}", f"thigh.{s}", f"foot.{s}"], segs=12)
-    cone("foot_" + s, (Xl, -0.04, 0.045), (Xl, 0.20, 0.035), 0.056, 0.046, "boots", [f"foot.{s}", f"shin.{s}"], segs=9)
+    arm = [((X * 0.98, 0, 1.45), .058, .058), ((X, 0, 1.40), .066, .064), ((X, 0, 1.30), .057, .056), ((X, 0, 1.20), .049, .049),
+           ((X, 0, 1.14), .046, .047), ((X, 0, 1.04), .046, .044), ((X, 0, 0.92), .039, .038), ((X, 0, 0.865), .035, .034)]
+    loft("arm_" + s, arm, "tunic", [f"upper_arm.{s}", "chest", f"forearm.{s}", f"hand.{s}"], segs=16)
+    bracer = [((X, 0, 1.00), .048, .047), ((X, 0, 0.94), .047, .046), ((X, 0, 0.885), .043, .042)]
+    loft("bracer_" + s, bracer, "leather", [f"forearm.{s}", f"hand.{s}", f"upper_arm.{s}"], segs=16, sub=2)
+    # hand: handpalm + vingers + duim
+    hb = [f"hand.{s}", f"forearm.{s}"]
+    ball("palm_" + s, (X, 0.0, 0.815), 0.04, "skin", hb, (1.0, 0.55, 1.35), segs=12)
+    for i in range(4):
+        fx = X + sx * (-0.022 + i * 0.0145)
+        ln = 0.052 - abs(i - 1.5) * 0.004
+        cone(f"finger{i}_{s}", (fx, 0.0, 0.79), (fx, 0.012, 0.79 - ln), 0.0095, 0.0068, "skin", hb, segs=6)
+    cone("thumb_" + s, (X - sx * 0.032, 0.012, 0.83), (X - sx * 0.05, 0.038, 0.792), 0.0105, 0.0075, "skin", hb, segs=6)
+    thigh = [((Xl, 0, 1.03), .102, .108), ((Xl, 0, 0.92), .100, .102), ((Xl, 0, 0.78), .088, .090), ((Xl, 0, 0.64), .077, .078), ((Xl, 0, 0.54), .069, .069), ((Xl, 0, 0.49), .067, .067)]
+    loft("thigh_" + s, thigh, "trousers", [f"thigh.{s}", "hips", f"shin.{s}"], segs=18)
+    shin = [((Xl, 0, 0.55), .069, .069), ((Xl, 0, 0.45), .066, .069), ((Xl, 0, 0.36), .062, .066), ((Xl, 0, 0.27), .052, .058), ((Xl, 0, 0.17), .048, .052), ((Xl, 0, 0.10), .053, .056), ((Xl, 0, 0.055), .052, .054)]
+    loft("shin_" + s, shin, "boots", [f"shin.{s}", f"thigh.{s}", f"foot.{s}"], segs=18)
+    cuff = [((Xl, 0, 0.36), .071, .075), ((Xl, 0, 0.32), .069, .073), ((Xl, 0, 0.285), .060, .064)]
+    loft("bootcuff_" + s, cuff, "leather", [f"shin.{s}", f"thigh.{s}", f"foot.{s}"], segs=18, sub=2)
+    cone("foot_" + s, (Xl, -0.045, 0.048), (Xl, 0.20, 0.036), 0.058, 0.044, "boots", [f"foot.{s}", f"shin.{s}"], segs=12)
+    ball("toe_" + s, (Xl, 0.20, 0.038), 0.044, "boots", [f"foot.{s}"], (0.95, 1.0, 0.8), segs=10)
+    # oor
+    ball("ear_" + s, (0.094 * sx, -0.005, 1.69), 0.021, "skin", ["head"], (0.4, 0.9, 1.25), segs=8)
+    ball("brow_" + s, (0.037 * sx, 0.094, 1.737), 0.013, "hair", ["head"], (2.2, 0.6, 0.55), segs=8)
+    ball("sclera_" + s, (0.037 * sx, 0.089, 1.708), 0.0165, "sclera", ["head"], (1.0, 0.55, 0.8), segs=8)
+    ball("iris_" + s, (0.037 * sx, 0.097, 1.708), 0.0095, "eye", ["head"], (1.0, 0.45, 1.0), segs=8)
 
 torso = [((0, 0, 0.93), .176, .124), ((0, 0, 0.99), .170, .119), ((0, 0, 1.05), .156, .108), ((0, 0, 1.16), .148, .100), ((0, 0, 1.27), .164, .108),
          ((0, 0, 1.37), .185, .114), ((0, 0, 1.43), .205, .106), ((0, 0, 1.48), .150, .088), ((0, 0, 1.52), .070, .062), ((0, 0, 1.56), .052, .052), ((0, 0, 1.61), .050, .050)]
-loft("torso", torso, "tunic", ["hips", "spine", "chest", "neck", "head", "upper_arm.L", "upper_arm.R"], segs=14)
-loft("pelvis", [((0, 0, 0.86), .150, .104), ((0, 0, 0.95), .160, .112), ((0, 0, 1.04), .150, .104)], "trousers", ["hips", "spine", "thigh.L", "thigh.R"], segs=14)
-loft("belt", [((0, 0, 1.01), .171, .121), ((0, 0, 1.07), .165, .114)], "leather", ["hips", "spine"], segs=14, caps=False)
-loft("neck", [((0, 0, 1.50), .056, .056), ((0, 0, 1.62), .050, .050)], "skin", ["neck", "head", "chest"], segs=10)
-ball("head", (0, 0, 1.69), 0.105, "skin", ["head", "neck"], (0.92, 1.0, 1.12), segs=12)
-ball("nose", (0, 0.105, 1.675), 0.02, "skin", ["head"], segs=6)
-ball("eye_L", (0.038, 0.092, 1.71), 0.014, "eye", ["head"], segs=6)
-ball("eye_R", (-0.038, 0.092, 1.71), 0.014, "eye", ["head"], segs=6)
-ball("hair", (0, -0.02, 1.715), 0.11, "hair", ["head"], (0.96, 1.0, 1.0), segs=12)
+loft("torso", torso, "tunic", ["hips", "spine", "chest", "neck", "head", "upper_arm.L", "upper_arm.R"], segs=24)
+vest = [((0, 0, 1.075), .168, .122), ((0, 0, 1.16), .160, .112), ((0, 0, 1.27), .176, .120), ((0, 0, 1.37), .197, .126), ((0, 0, 1.43), .214, .116), ((0, 0, 1.46), .185, .104)]
+loft("vest", vest, "leather", ["hips", "spine", "chest", "neck", "upper_arm.L", "upper_arm.R"], segs=24, sub=3)
+loft("collar", [((0, 0, 1.50), .064, .062), ((0, 0, 1.545), .060, .058), ((0, 0, 1.58), .056, .055)], "tunic", ["neck", "chest", "head"], segs=16, caps=False, sub=2)
+loft("pelvis", [((0, 0, 0.86), .150, .104), ((0, 0, 0.95), .160, .112), ((0, 0, 1.04), .150, .104)], "trousers", ["hips", "spine", "thigh.L", "thigh.R"], segs=20)
+loft("belt", [((0, 0, 1.015), .174, .124), ((0, 0, 1.075), .168, .117)], "leather", ["hips", "spine"], segs=24, caps=False, sub=1)
+ball("buckle", (0, 0.122, 1.045), 0.02, "metal", ["hips", "spine"], (1.2, 0.35, 1.0), segs=8)
+ball("pouch", (0.15, 0.07, 1.0), 0.05, "leather", ["hips", "thigh.L", "spine"], (1.0, 0.65, 1.1), segs=10)
+# zwaard op de rechterheup
+cone("scabbard", (-0.175, 0.03, 1.04), (-0.215, -0.12, 0.42), 0.026, 0.018, "leather", ["hips", "thigh.R"], segs=8)
+cone("grip", (-0.172, 0.034, 1.06), (-0.168, 0.044, 1.17), 0.013, 0.012, "boots", ["hips", "spine"], segs=8)
+ball("guard", (-0.172, 0.034, 1.062), 0.02, "metal", ["hips", "spine"], (2.6, 0.5, 0.45), segs=8)
+ball("pommel", (-0.168, 0.044, 1.18), 0.017, "metal", ["hips", "spine"], segs=8)
+loft("neck", [((0, 0, 1.50), .056, .056), ((0, 0, 1.62), .050, .050)], "skin", ["neck", "head", "chest"], segs=14, sub=2)
+ball("head", (0, 0, 1.69), 0.105, "skin", ["head", "neck"], (0.92, 1.0, 1.12), segs=22)
+ball("jaw", (0, 0.032, 1.642), 0.068, "skin", ["head", "neck"], (0.92, 0.95, 0.95), segs=16)
+ball("nose", (0, 0.104, 1.674), 0.021, "skin", ["head"], (0.75, 1.35, 1.1), segs=8)
+ball("lips", (0, 0.1, 1.642), 0.02, "lips", ["head"], (1.9, 0.32, 0.35), segs=8)
+ball("hair", (0, -0.022, 1.722), 0.112, "hair", ["head"], (0.97, 1.03, 1.0), segs=18)
+ball("hair_back", (0, -0.075, 1.65), 0.078, "hair", ["head", "neck"], (0.9, 0.85, 1.5), segs=12)
+ball("fringe", (0, 0.062, 1.772), 0.05, "hair", ["head"], (1.7, 0.7, 0.55), segs=10)
 
 # ---------- samenvoegen ----------
 bpy.ops.object.select_all(action="DESELECT")

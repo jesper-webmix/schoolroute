@@ -22,6 +22,8 @@ def main():
         for rel, info in g.get("include", {}).items():
             save(info["url"], os.path.join(base, rel))
     elif kind == "textures":
+        if "Diffuse" not in files and "col1" in files:
+            files["Diffuse"] = files["col1"]
         for mp in ("Diffuse", "nor_gl", "Rough", "arm"):
             if mp in files and res in files[mp]:
                 f = files[mp][res].get("jpg") or files[mp][res].get("png")

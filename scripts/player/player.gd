@@ -32,6 +32,7 @@ func _ready() -> void:
 	var human := load("res://assets/models_game/human.glb") as PackedScene
 	body = human.instantiate()
 	add_child(body)
+	HeroLook.apply(body)
 	anim = _find_anim(body)
 	if anim:
 		anim.play("idle")
