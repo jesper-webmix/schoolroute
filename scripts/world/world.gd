@@ -21,6 +21,7 @@ func _ready() -> void:
 	var player := preload("res://scripts/player/player.gd").new()
 	player.position = Vector3(0, height_at(0, 0) + 2.0, 0)
 	add_child(player)
+	add_child(preload("res://scripts/ui/hud.gd").new())
 
 func height_at(x: float, z: float) -> float:
 	var h := noise.get_noise_2d(x, z) * 0.5 + 0.5

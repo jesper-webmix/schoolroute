@@ -6,7 +6,11 @@ Medieval open-world RPG (werktitel). Godot 4.4, Forward+ renderer.
 1. Download Godot 4.4.1 (standaard versie, geen .NET): https://godotengine.org/download
 2. `git pull`, open `project.godot` in Godot, druk F5.
 
-Besturing: WASD, Shift sprint, Spatie spring, muis kijken, **V** wisselt 1e/3e persoon, Esc muis vrij.
+Startscherm: character creator (race, class). Daarna de wereld.
+
+Besturing: WASD, Shift sprint, Spatie spring, muis kijken, **V** wisselt 1e/3e persoon, Esc muis vrij, **Tab** skills, F/G geven test-XP.
+
+Tests (data en XP): `godot --headless -s tests/run_tests.gd`
 
 ## Structuur
 - `docs/` design-docs (begin bij `GDD.md`)
