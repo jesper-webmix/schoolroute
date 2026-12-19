@@ -16,3 +16,6 @@ Tests (data en XP): `godot --headless -s tests/run_tests.gd`
 - `docs/` design-docs (begin bij `GDD.md`)
 - `scenes/`, `scripts/`, `assets/` Godot-project
 - `archive/` referentie naar Wanderfal (inspiratie, niet doorbouwen)
+
+## Assets
+CC0-assets van Poly Haven (bomen, rotsen, texturen, lucht). Ophalen: `tools/polyhaven_fetch.py`, verkleinen voor de game: `tools/decimate_model.py` (Blender). Trage machine? Start met `HOLLOWMARCH_DENSITY=0.3` voor minder bomen.

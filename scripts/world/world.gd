@@ -11,6 +11,8 @@ var env: Environment
 var time_of_day := 0.30 # 0..1, 0.25=zonsopgang, 0.5=middag
 @export var day_length_seconds := 300.0
 var menu_mode := false
+## 1.0 = volledig; lager = minder bomen en rotsen. HOLLOWMARCH_DENSITY=0.2 voor trage machines.
+var density := float(OS.get_environment("HOLLOWMARCH_DENSITY")) if OS.get_environment("HOLLOWMARCH_DENSITY") != "" else 1.0
 var ambient_scale := 1.0
 var menu_cam: Camera3D
 var menu_angle := 0.0
@@ -151,11 +153,12 @@ func _build_terrain() -> void:
 	st.create_from(mesh, 0)
 	st.generate_normals()
 	mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
-	mat.metallic_specular = 0.0
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/terrain.gdshader")
+	mat.set_shader_parameter("grass", load("res://assets/textures/aerial_grass_rock/Diffuse_1k.jpg"))
+	mat.set_shader_parameter("forest", load("res://assets/textures/forrest_ground_01/Diffuse_1k.jpg"))
+	mat.set_shader_parameter("rock", load("res://assets/textures/rocky_terrain_02/Diffuse_1k.jpg"))
+	mat.set_shader_parameter("snow_height", HEIGHT * 0.95)
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -163,36 +166,39 @@ func _build_terrain() -> void:
 	mi.create_trimesh_collision()
 
 func _scatter_trees() -> void:
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.18
-	trunk.bottom_radius = 0.3
-	trunk.height = 3.0
-	var crown := CylinderMesh.new()
-	crown.top_radius = 0.0
-	crown.bottom_radius = 1.8
-	crown.height = 5.0
-	var tm := StandardMaterial3D.new()
-	tm.albedo_color = Color(0.25, 0.17, 0.10)
-	var cm := StandardMaterial3D.new()
-	cm.albedo_color = Color(0.08, 0.22, 0.10)
-	trunk.material = tm
-	crown.material = cm
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
-	var xf_t: Array[Transform3D] = []
-	var xf_c: Array[Transform3D] = []
-	for i in 1800:
-		var x := rng.randf_range(-SIZE * 0.5, SIZE * 0.5)
-		var z := rng.randf_range(-SIZE * 0.5, SIZE * 0.5)
-		var h := height_at(x, z)
-		if h > HEIGHT * 0.55 or Vector2(x, z).length() < 8.0:
+	var forest_noise := FastNoiseLite.new()
+	forest_noise.seed = 7
+	forest_noise.frequency = 0.012
+	var firs: Array[Transform3D] = []
+	var rocks: Array[Transform3D] = []
+	var half := SIZE * 0.5
+	for i in 2600:
+		var x := rng.randf_range(-half, half)
+		var z := rng.randf_range(-half, half)
+		if Vector2(x, z).length() < 10.0:
 			continue
-		var s := rng.randf_range(0.8, 1.6)
-		var b := Basis().scaled(Vector3.ONE * s)
-		xf_t.append(Transform3D(b, Vector3(x, h + 1.5 * s, z)))
-		xf_c.append(Transform3D(b, Vector3(x, h + 5.2 * s, z)))
-	_multimesh(trunk, xf_t)
-	_multimesh(crown, xf_c)
+		var h := height_at(x, z)
+		var slope := _slope_at(x, z)
+		if h < HEIGHT * 0.62 and slope < 0.55 and forest_noise.get_noise_2d(x, z) > -0.05 and firs.size() < int(750 * density):
+			var sc := rng.randf_range(0.55, 1.05)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc)
+			firs.append(Transform3D(basis, Vector3(x, h - 0.2, z)))
+		elif slope > 0.3 and rocks.size() < int(160 * density):
+			var sc2 := rng.randf_range(1.2, 3.4)
+			var b2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc2, sc2 * rng.randf_range(0.8, 1.2), sc2))
+			rocks.append(Transform3D(b2, Vector3(x, h - 0.15 * sc2, z)))
+	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/fir_tree_01.glb"), firs, rng, true, 420.0)
+	var rock_meshes := Scatter.meshes_of("res://assets/models_game/boulder_01.glb")
+	rock_meshes.append_array(Scatter.meshes_of("res://assets/models_game/rock_moss_set_01.glb"))
+	Scatter.place(self, rock_meshes, rocks, rng, true, 380.0)
+
+func _slope_at(x: float, z: float) -> float:
+	var e := 2.0
+	var dx := height_at(x + e, z) - height_at(x - e, z)
+	var dz := height_at(x, z + e) - height_at(x, z - e)
+	return Vector2(dx, dz).length() / (2.0 * e)
 
 func _multimesh(mesh: Mesh, xfs: Array[Transform3D]) -> void:
 	var mm := MultiMesh.new()
