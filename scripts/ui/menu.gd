@@ -14,6 +14,7 @@ var name_edit: LineEdit
 var race_list: ItemList
 var class_list: ItemList
 var creator_info: RichTextLabel
+var music: AudioStreamPlayer
 var race_ids: Array = []
 var class_ids: Array = []
 
@@ -35,7 +36,24 @@ func _ready() -> void:
 	pages["options"] = _build_options()
 	for p in pages.values():
 		ui.add_child(p)
+	_start_music()
 	_show("main")
+
+func _start_music() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	var vol := float(cfg.get_value("audio", "music", 0.8))
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(vol, 0.0001)))
+	var stream := load("res://assets/audio/theme.ogg") as AudioStreamOggVorbis
+	if stream == null:
+		return
+	stream.loop = true
+	music = AudioStreamPlayer.new()
+	music.stream = stream
+	music.volume_db = -40.0
+	add_child(music)
+	music.play()
+	create_tween().tween_property(music, "volume_db", -6.0, 4.0)
 
 func _vignette() -> void:
 	# donker verloop links voor leesbaarheid, lichte vignet rondom
@@ -313,6 +331,27 @@ func _build_options() -> Control:
 	cb.button_pressed = true
 	cb.toggled.connect(func(on): ProjectSettings.set_setting("hollowmarch/volumetric_fog", on))
 	v.add_child(cb)
+	var vrow := HBoxContainer.new()
+	vrow.add_theme_constant_override("separation", 14)
+	var vl := Label.new()
+	vl.text = "Volume"
+	vrow.add_child(vl)
+	var vs := HSlider.new()
+	vs.min_value = 0.0
+	vs.max_value = 1.0
+	vs.step = 0.05
+	vs.custom_minimum_size = Vector2(320, 24)
+	var cfg := ConfigFile.new()
+	cfg.load("user://settings.cfg")
+	vs.value = float(cfg.get_value("audio", "music", 0.8))
+	vs.value_changed.connect(func(v: float):
+		AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001)))
+		var c := ConfigFile.new()
+		c.load("user://settings.cfg")
+		c.set_value("audio", "music", v)
+		c.save("user://settings.cfg"))
+	vrow.add_child(vs)
+	v.add_child(vrow)
 	var note := Label.new()
 	note.text = "Meer instellingen volgen: resolutie, schaduwen, volume, besturing."
 	note.add_theme_color_override("font_color", UITheme.MUTED)
