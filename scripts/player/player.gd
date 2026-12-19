@@ -12,7 +12,10 @@ var pitch := -0.2
 var cam_pivot: Node3D
 var arm: SpringArm3D
 var cam: Camera3D
-var body: MeshInstance3D
+var body: Node3D
+var anim: AnimationPlayer
+var was_on_floor := true
+var land_t := 0.0
 
 func _ready() -> void:
 	_bind("move_forward", KEY_W); _bind("move_back", KEY_S)
@@ -26,13 +29,12 @@ func _ready() -> void:
 	col.shape = cap
 	col.position.y = 0.9
 	add_child(col)
-	body = MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.height = 1.8
-	cm.radius = 0.35
-	body.mesh = cm
-	body.position.y = 0.9
+	var human := load("res://assets/models_game/human.glb") as PackedScene
+	body = human.instantiate()
 	add_child(body)
+	anim = _find_anim(body)
+	if anim:
+		anim.play("idle")
 	cam_pivot = Node3D.new()
 	cam_pivot.position.y = 1.6
 	add_child(cam_pivot)
@@ -47,6 +49,43 @@ func _ready() -> void:
 	arm.add_child(cam)
 	_apply_view()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _find_anim(n: Node) -> AnimationPlayer:
+	if n is AnimationPlayer:
+		return n
+	for c in n.get_children():
+		var f := _find_anim(c)
+		if f:
+			return f
+	return null
+
+func _play(name: String, blend := 0.15, speed := 1.0) -> void:
+	if anim == null or not anim.has_animation(name):
+		return
+	anim.speed_scale = speed
+	if anim.assigned_animation != name:
+		anim.play(name, blend)
+
+func _update_animation(delta: float) -> void:
+	var hspeed := Vector2(velocity.x, velocity.z).length()
+	var floor_now := is_on_floor()
+	if floor_now and not was_on_floor:
+		land_t = 0.45
+	was_on_floor = floor_now
+	land_t = maxf(land_t - delta, 0.0)
+	if not floor_now:
+		if velocity.y > 0.5:
+			_play("jump", 0.08)
+		else:
+			_play("fall", 0.2)
+	elif land_t > 0.0:
+		_play("land", 0.05)
+	elif hspeed > 6.5:
+		_play("run", 0.15, clampf(hspeed / 9.0, 0.8, 1.2))
+	elif hspeed > 0.5:
+		_play("walk", 0.15, clampf(hspeed / 5.0, 0.7, 1.3))
+	else:
+		_play("idle", 0.25)
 
 func _bind(action: String, key: Key) -> void:
 	if not InputMap.has_action(action):
@@ -83,3 +122,4 @@ func _physics_process(delta: float) -> void:
 	if move.length() > 0.1:
 		body.rotation.y = lerp_angle(body.rotation.y, atan2(-move.x, -move.z), 12.0 * delta)
 	move_and_slide()
+	_update_animation(delta)
