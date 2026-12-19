@@ -4,6 +4,9 @@ render_mode diffuse_burley, specular_disabled;
 uniform sampler2D grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D forest : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D path_mask : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D path_dirt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float world_half = 256.0;
 uniform float tile = 7.0;
 uniform float rock_scale = 6.0;
 uniform float snow_height = 40.0;
@@ -38,6 +41,15 @@ void fragment() {
 	float slope = 1.0 - clamp(n.y, 0.0, 1.0);
 	float rock_w = smoothstep(0.16, 0.34, slope) + smoothstep(26.0, 40.0, wpos.y) * 0.7 + smoothstep(60.0, 120.0, wpos.y);
 	vec3 col = mix(base, r, clamp(rock_w, 0.0, 1.0));
+	vec2 muv = (wpos.xz + vec2(world_half)) / (world_half * 2.0);
+	if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
+		vec2 pm = texture(path_mask, muv).rg;
+		vec3 dirt = texture(path_dirt, wpos.xz / 3.0).rgb;
+		dirt = mix(vec3(dot(dirt, vec3(0.33))), dirt, 0.45) * vec3(1.05, 0.92, 0.75);
+		float rut = (1.0 - smoothstep(0.0, 0.13, abs(pm.g - 0.42))) * 0.4;
+		dirt *= 1.0 - rut;
+		col = mix(col, dirt, smoothstep(0.08, 0.6, pm.r));
+	}
 	float snow = smoothstep(snow_height, snow_height + 6.0, wpos.y + slope * -8.0);
 	col = mix(col, vec3(0.9, 0.93, 0.97), snow);
 	ALBEDO = col;

@@ -26,6 +26,7 @@ var menu_mode := false
 ## 1.0 = volledig; lager = minder bomen en rotsen. HOLLOWMARCH_DENSITY=0.2 voor trage machines.
 var density := float(OS.get_environment("HOLLOWMARCH_DENSITY")) if OS.get_environment("HOLLOWMARCH_DENSITY") != "" else 1.0
 var ambient_scale := 1.0
+var paths: Paths
 var menu_cam: Camera3D
 var menu_angle := 0.0
 
@@ -35,6 +36,8 @@ func _ready() -> void:
 	noise.frequency = 0.0035
 	noise.fractal_octaves = 5
 	_setup_environment()
+	paths = Paths.new()
+	paths.build(self)
 	_build_terrain()
 	_scatter_trees()
 	Scenery.build(self, not menu_mode)
@@ -105,10 +108,25 @@ func make_terrain_material() -> ShaderMaterial:
 	mat.set_shader_parameter("forest", load("res://assets/textures/forrest_ground_01/Diffuse_1k.jpg"))
 	mat.set_shader_parameter("rock", load("res://assets/textures/rocky_terrain_02/Diffuse_1k.jpg"))
 	mat.set_shader_parameter("snow_height", HEIGHT * 0.95)
+	if paths != null and paths.texture != null:
+		mat.set_shader_parameter("path_mask", paths.texture)
+		mat.set_shader_parameter("path_dirt", load("res://assets/textures/brown_mud_leaves_01/Diffuse_1k.jpg"))
+		mat.set_shader_parameter("world_half", SIZE * 0.5)
 	return mat
+
+func path_cov(x: float, z: float) -> float:
+	return paths.coverage(x, z) if paths != null and paths.mask != null else 0.0
+
+## Punt net buiten de poort van het fort, voor het eindpunt van een pad.
+func gate_outside_point() -> Vector2:
+	var b := Basis(Vector3.UP, deg_to_rad(FORT_YAW))
+	var v := b * (Vector3(-9.0, 0, 41.3) - Vector3(20, 0, 26))
+	return Vector2(FORT_C.x + v.x, FORT_C.y + v.z)
 
 func _blocked(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
+	if path_cov(x, z) > 0.01:
+		return true
 	return p.distance_to(LAKE_C) < LAKE_R * 1.15 or p.distance_to(FORT_C) < FORT_R * 0.9 or p.distance_to(SPAWN) < 40.0
 
 func _setup_environment() -> void:

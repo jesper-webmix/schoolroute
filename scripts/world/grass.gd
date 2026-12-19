@@ -56,6 +56,8 @@ static func build(w: Node3D, density: float, rng: RandomNumberGenerator) -> void
 					var h: float = w.height_at(px, pz)
 					if h < w.WATER_Y + 0.5 or h > w.HEIGHT * 0.6:
 						continue
+					if w.call("path_cov", px, pz) > 0.02:
+						continue
 					if patch.get_noise_2d(px, pz) < -0.35:
 						continue
 					if w.call("_slope_at", px, pz) > 0.5:
