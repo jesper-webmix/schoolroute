@@ -30,6 +30,7 @@ var menu_cam: Camera3D
 var menu_angle := 0.0
 
 func _ready() -> void:
+	var _t0 := Time.get_ticks_msec()
 	noise.seed = 1337
 	noise.frequency = 0.0035
 	noise.fractal_octaves = 5
@@ -37,6 +38,12 @@ func _ready() -> void:
 	_build_terrain()
 	_scatter_trees()
 	Scenery.build(self, not menu_mode)
+	print("[world] terrein+bomen klaar na %d ms" % (Time.get_ticks_msec() - _t0))
+	if not menu_mode:
+		var grng := RandomNumberGenerator.new()
+		grng.seed = 4242
+		Grass.build(self, density, grng)
+		print("[world] gras klaar na %d ms" % (Time.get_ticks_msec() - _t0))
 	if menu_mode:
 		env.fog_density = 0.0005
 		env.fog_light_color = Color(0.95, 0.74, 0.52)
@@ -222,6 +229,7 @@ func _scatter_trees() -> void:
 	var dead: Array[Transform3D] = []
 	var stumps: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
+	var bushes: Array[Transform3D] = []
 	var half := SIZE * 0.5
 	var max_firs := int(520 * density)
 	var max_dead := int(90 * density)
@@ -246,6 +254,9 @@ func _scatter_trees() -> void:
 			dead.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc3), Vector3(x, h - 0.2, z)))
 		elif slope < 0.4 and stumps.size() < int(40 * density) and rng.randf() < 0.2:
 			stumps.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * rng.randf_range(1.0, 1.8)), Vector3(x, h - 0.05, z)))
+		elif slope < 0.45 and fn > -0.2 and bushes.size() < int(260 * density) and rng.randf() < 0.55:
+			var sc4 := rng.randf_range(0.8, 1.7)
+			bushes.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc4), Vector3(x, h - 0.1, z)))
 		elif slope > 0.3 and rocks.size() < max_rocks:
 			var sc2 := rng.randf_range(1.2, 3.4)
 			var b2 := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc2)
@@ -257,6 +268,10 @@ func _scatter_trees() -> void:
 	Scatter.place(self, fir_meshes, firs, rng, true, 800.0, col, 0.16, 0.45)
 	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/fir_tree_01.glb"), dead, rng, true, 600.0, col, 0.0, 0.5)
 	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/tree_stump_01.glb"), stumps, rng, true, 300.0, "" if menu_mode else "rock")
+	var bush_meshes: Array[Mesh] = []
+	for i in 4:
+		bush_meshes.append(Bush.make(300 + i, 1.0 + i * 0.15))
+	Scatter.place(self, bush_meshes, bushes, rng, true, 250.0, "", 0.18)
 	var rock_meshes := Scatter.meshes_of("res://assets/models_game/boulder_01.glb")
 	rock_meshes.append_array(Scatter.meshes_of("res://assets/models_game/rock_moss_set_01.glb"))
 	Scatter.place(self, rock_meshes, rocks, rng, true, 500.0, "" if menu_mode else "rock")
