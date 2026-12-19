@@ -23,7 +23,7 @@ func _ready() -> void:
 	toast.add_theme_font_size_override("font_size", 26)
 	add_child(toast)
 	var hint := Label.new()
-	hint.text = "WASD lopen · Shift sprint · V 1e/3e persoon · Tab skills · F/G test-XP · Esc muis vrij"
+	hint.text = "WASD lopen · Shift sprint · V 1e/3e persoon · Tab skills · F/G test-XP · Esc pauze"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position = Vector2(20, -40)
 	add_child(hint)

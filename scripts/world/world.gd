@@ -10,6 +10,10 @@ var sun: DirectionalLight3D
 var env: Environment
 var time_of_day := 0.30 # 0..1, 0.25=zonsopgang, 0.5=middag
 @export var day_length_seconds := 300.0
+var menu_mode := false
+var ambient_scale := 1.0
+var menu_cam: Camera3D
+var menu_angle := 0.0
 
 func _ready() -> void:
 	noise.seed = 1337
@@ -18,10 +22,33 @@ func _ready() -> void:
 	_setup_environment()
 	_build_terrain()
 	_scatter_trees()
+	if menu_mode:
+		time_of_day = 0.33
+		env.fog_density = 0.0016
+		env.volumetric_fog_density = 0.0006
+		env.fog_light_color = Color(0.92, 0.80, 0.62)
+		env.volumetric_fog_albedo = Color(1.0, 0.88, 0.70)
+		env.tonemap_exposure = 0.85
+		ambient_scale = 0.35
+		env.volumetric_fog_enabled = false
+		env.sdfgi_enabled = false
+		env.ssil_enabled = false
+		_update_sun()
+		menu_cam = Camera3D.new()
+		menu_cam.far = 1500.0
+		menu_cam.fov = 55.0
+		add_child(menu_cam)
+		_orbit(0.0)
+		return
 	var player := preload("res://scripts/player/player.gd").new()
-	player.position = Vector3(0, height_at(0, 0) + 2.0, 0)
+	player.name = "Player"
+	var start := Vector3(0, height_at(0, 0) + 2.0, 0)
+	if Saves.has_pos:
+		start = Saves.active_pos
+	player.position = start
 	add_child(player)
 	add_child(preload("res://scripts/ui/hud.gd").new())
+	add_child(preload("res://scripts/ui/pause_menu.gd").new())
 
 func height_at(x: float, z: float) -> float:
 	var h := noise.get_noise_2d(x, z) * 0.5 + 0.5
@@ -43,10 +70,13 @@ func _setup_environment() -> void:
 	env.ssil_enabled = true
 	env.sdfgi_enabled = true
 	env.glow_enabled = true
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.05
+	env.adjustment_contrast = 1.1
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.68, 0.74, 0.80)
 	env.fog_density = 0.0015
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = bool(ProjectSettings.get_setting("hollowmarch/volumetric_fog", true))
 	env.volumetric_fog_density = 0.012
 	env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92)
 	var we := WorldEnvironment.new()
@@ -63,15 +93,27 @@ func _update_sun() -> void:
 	sun.rotation = Vector3(-angle, deg_to_rad(35), 0)
 	var elevation := sin(angle)
 	var day := clampf(elevation * 2.0 + 0.2, 0.0, 1.0)
-	sun.light_energy = lerpf(0.0, 1.6, day)
+	sun.light_energy = lerpf(0.0, 1.7, day)
 	var warm := Color(1.0, 0.62, 0.38)
 	sun.light_color = warm.lerp(Color(1, 0.96, 0.9), clampf(elevation * 3.0, 0.0, 1.0))
-	env.ambient_light_energy = lerpf(0.08, 1.0, day)
+	env.ambient_light_energy = lerpf(0.08, 1.0, day) * ambient_scale
 	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
 	sky_mat.sky_top_color = Color(0.02, 0.03, 0.08).lerp(Color(0.22, 0.40, 0.70), day)
 	sky_mat.sky_horizon_color = Color(0.05, 0.06, 0.10).lerp(Color(0.70, 0.76, 0.82), day)
 
+func _orbit(delta: float) -> void:
+	menu_angle += delta * 0.035
+	var r := 120.0
+	var p := Vector3(cos(menu_angle) * r, 0, sin(menu_angle) * r)
+	p.y = maxf(height_at(p.x, p.z), 8.0) + 9.0
+	menu_cam.position = p
+	var look := Vector3(0, height_at(0, 0) + 2.0, 0)
+	menu_cam.look_at(look)
+
 func _process(delta: float) -> void:
+	if menu_mode:
+		_orbit(delta)
+		return
 	time_of_day = fposmod(time_of_day + delta / day_length_seconds, 1.0)
 	_update_sun()
 
@@ -89,8 +131,8 @@ func _build_terrain() -> void:
 			verts.append(Vector3(x, h, z))
 			uvs.append(Vector2(xi, zi) * 0.25)
 			var t := clampf(h / HEIGHT, 0.0, 1.0)
-			var c := Color(0.20, 0.34, 0.12).lerp(Color(0.38, 0.33, 0.27), smoothstep(0.35, 0.6, t))
-			c = c.lerp(Color(0.92, 0.94, 0.96), smoothstep(0.78, 0.92, t))
+			var c := Color(0.24, 0.42, 0.13).lerp(Color(0.42, 0.36, 0.28), smoothstep(0.35, 0.6, t))
+			c = c.lerp(Color(0.92, 0.94, 0.96), smoothstep(0.88, 0.97, t))
 			cols.append(c)
 	var idx := PackedInt32Array()
 	for zi in RES:
@@ -111,7 +153,9 @@ func _build_terrain() -> void:
 	mesh = st.commit()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
