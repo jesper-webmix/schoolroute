@@ -4,11 +4,22 @@ extends Node3D
 const SIZE := 512.0
 const RES := 192
 const HEIGHT := 38.0
+const LAKE_C := Vector2(10, -30)
+const LAKE_R := 85.0
+const LAKE_FLOOR := -4.0
+const WATER_Y := 2.2
+const FORT_C := Vector2(-70, -125)
+const FORT_R := 58.0
+const FORT_H := 13.0
+const FORT_YAW := 15.0
+# Zon in de HDRI (belfast_sunset): u=0.6045, v=0.488
+const SKY_SUN_U := 0.6045
+const SKY_SUN_V := 0.488
 
 var noise := FastNoiseLite.new()
 var sun: DirectionalLight3D
 var env: Environment
-var time_of_day := 0.30 # 0..1, 0.25=zonsopgang, 0.5=middag
+var time_of_day := 0.38 # 0..1, 0.25=zonsopgang, 0.5=middag
 @export var day_length_seconds := 300.0
 var menu_mode := false
 ## 1.0 = volledig; lager = minder bomen en rotsen. HOLLOWMARCH_DENSITY=0.2 voor trage machines.
@@ -24,21 +35,29 @@ func _ready() -> void:
 	_setup_environment()
 	_build_terrain()
 	_scatter_trees()
+	Scenery.build(self)
 	if menu_mode:
-		time_of_day = 0.33
-		env.fog_density = 0.0016
-		env.volumetric_fog_density = 0.0006
-		env.fog_light_color = Color(0.92, 0.80, 0.62)
-		env.volumetric_fog_albedo = Color(1.0, 0.88, 0.70)
-		env.tonemap_exposure = 0.85
-		ambient_scale = 0.35
+		env.fog_density = 0.0005
+		env.fog_light_color = Color(0.95, 0.74, 0.52)
+		env.fog_aerial_perspective = 0.6
 		env.volumetric_fog_enabled = false
 		env.sdfgi_enabled = false
 		env.ssil_enabled = false
-		_update_sun()
+		env.tonemap_exposure = 1.0
+		ambient_scale = 1.0
+		env.ambient_light_energy = 0.9
+		var az := SKY_SUN_U * TAU
+		if az > PI:
+			az -= TAU
+		var el := deg_to_rad(9.0)
+		var dir := Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el))
+		sun.transform = Transform3D(Basis.looking_at(-dir, Vector3.UP), Vector3.ZERO)
+		sun.light_energy = 2.2
+		sun.light_color = Color(1.0, 0.74, 0.48)
+		sun.directional_shadow_max_distance = 600.0
 		menu_cam = Camera3D.new()
-		menu_cam.far = 1500.0
-		menu_cam.fov = 55.0
+		menu_cam.far = 9000.0
+		menu_cam.fov = 58.0
 		add_child(menu_cam)
 		_orbit(0.0)
 		return
@@ -54,7 +73,24 @@ func _ready() -> void:
 
 func height_at(x: float, z: float) -> float:
 	var h := noise.get_noise_2d(x, z) * 0.5 + 0.5
-	return pow(h, 1.6) * HEIGHT
+	h = pow(h, 1.6) * HEIGHT
+	var p := Vector2(x, z)
+	h = lerpf(h, LAKE_FLOOR, 1.0 - smoothstep(LAKE_R * 0.55, LAKE_R, p.distance_to(LAKE_C)))
+	h = lerpf(h, FORT_H, 1.0 - smoothstep(FORT_R * 0.6, FORT_R, p.distance_to(FORT_C)))
+	return h
+
+func make_terrain_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/terrain.gdshader")
+	mat.set_shader_parameter("grass", load("res://assets/textures/aerial_grass_rock/Diffuse_1k.jpg"))
+	mat.set_shader_parameter("forest", load("res://assets/textures/forrest_ground_01/Diffuse_1k.jpg"))
+	mat.set_shader_parameter("rock", load("res://assets/textures/rocky_terrain_02/Diffuse_1k.jpg"))
+	mat.set_shader_parameter("snow_height", HEIGHT * 0.95)
+	return mat
+
+func _blocked(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	return p.distance_to(LAKE_C) < LAKE_R * 1.15 or p.distance_to(FORT_C) < FORT_R * 0.9 or p.distance_to(Vector2(-95, 55)) < 40.0
 
 func _setup_environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -63,6 +99,10 @@ func _setup_environment() -> void:
 	sky_mat.ground_horizon_color = Color(0.55, 0.58, 0.60)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	if menu_mode:
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = load("res://assets/sky/belfast_sunset_puresky/belfast_sunset_puresky_2k.hdr")
+		sky.sky_material = pano
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -99,18 +139,18 @@ func _update_sun() -> void:
 	var warm := Color(1.0, 0.62, 0.38)
 	sun.light_color = warm.lerp(Color(1, 0.96, 0.9), clampf(elevation * 3.0, 0.0, 1.0))
 	env.ambient_light_energy = lerpf(0.08, 1.0, day) * ambient_scale
+	if menu_mode:
+		return
 	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
 	sky_mat.sky_top_color = Color(0.02, 0.03, 0.08).lerp(Color(0.22, 0.40, 0.70), day)
 	sky_mat.sky_horizon_color = Color(0.05, 0.06, 0.10).lerp(Color(0.70, 0.76, 0.82), day)
 
 func _orbit(delta: float) -> void:
-	menu_angle += delta * 0.035
-	var r := 120.0
-	var p := Vector3(cos(menu_angle) * r, 0, sin(menu_angle) * r)
-	p.y = maxf(height_at(p.x, p.z), 8.0) + 9.0
+	menu_angle += delta * 0.12
+	var p := Vector3(-95.0 + sin(menu_angle) * 14.0, 0, 55.0 + cos(menu_angle * 0.7) * 6.0)
+	p.y = height_at(p.x, p.z) + 7.5
 	menu_cam.position = p
-	var look := Vector3(0, height_at(0, 0) + 2.0, 0)
-	menu_cam.look_at(look)
+	menu_cam.look_at(Vector3(FORT_C.x + 18.0, FORT_H + 7.0, FORT_C.y + 10.0))
 
 func _process(delta: float) -> void:
 	if menu_mode:
@@ -153,12 +193,7 @@ func _build_terrain() -> void:
 	st.create_from(mesh, 0)
 	st.generate_normals()
 	mesh = st.commit()
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://assets/shaders/terrain.gdshader")
-	mat.set_shader_parameter("grass", load("res://assets/textures/aerial_grass_rock/Diffuse_1k.jpg"))
-	mat.set_shader_parameter("forest", load("res://assets/textures/forrest_ground_01/Diffuse_1k.jpg"))
-	mat.set_shader_parameter("rock", load("res://assets/textures/rocky_terrain_02/Diffuse_1k.jpg"))
-	mat.set_shader_parameter("snow_height", HEIGHT * 0.95)
+	var mat := make_terrain_material()
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -177,7 +212,7 @@ func _scatter_trees() -> void:
 	for i in 2600:
 		var x := rng.randf_range(-half, half)
 		var z := rng.randf_range(-half, half)
-		if Vector2(x, z).length() < 10.0:
+		if Vector2(x, z).length() < 10.0 or _blocked(x, z):
 			continue
 		var h := height_at(x, z)
 		var slope := _slope_at(x, z)
@@ -189,7 +224,10 @@ func _scatter_trees() -> void:
 			var sc2 := rng.randf_range(1.2, 3.4)
 			var b2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc2, sc2 * rng.randf_range(0.8, 1.2), sc2))
 			rocks.append(Transform3D(b2, Vector3(x, h - 0.15 * sc2, z)))
-	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/fir_tree_01.glb"), firs, rng, true, 420.0)
+	var fir_meshes: Array[Mesh] = []
+	for i in 4:
+		fir_meshes.append(Conifer.make(100 + i, 14.0 + i * 2.0))
+	Scatter.place(self, fir_meshes, firs, rng, true, 700.0)
 	var rock_meshes := Scatter.meshes_of("res://assets/models_game/boulder_01.glb")
 	rock_meshes.append_array(Scatter.meshes_of("res://assets/models_game/rock_moss_set_01.glb"))
 	Scatter.place(self, rock_meshes, rocks, rng, true, 380.0)
