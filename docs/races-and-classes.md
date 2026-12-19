@@ -22,8 +22,10 @@ Races geven een passieve bonus, een zwakte en een thuisregio. Classes geven star
 | **Beastcaller** | Bindt en traint beesten die voor je vechten |
 | **Shadeblade** | Daggers, stealth, gif, sluipaanvallen |
 
-## Gevecht
-Real-time actie: je mikt en slaat zelf, met stamina en abilities op sneltoetsen. Elke class heeft een eigen speelstijl, maar je kunt stijlen combineren via skills. Companions (pakezel, huurlingen, beesten) vechten mee.
+## Gevecht (balans tussen WoW en Skyrim)
+Skyrim-voelen: je mikt en slaat zelf, met stamina, blokken en ontwijken in real-time. WoW-structuur: abilities met cooldowns en kosten op een hotbar, die vrijkomen door skill-niveau en trainers. Wanderfell heeft al 19 abilities met cooldowns, kosten en effecten (`data/skills.json`) die als basis dienen.
+
+Het doel is niet dat je een rotatie klikt, maar dat een goed getimede ability het gevecht beinvloedt. Elke class heeft een eigen speelstijl, maar je kunt stijlen combineren via skills. Companions (pakezel, huurlingen, beesten) vechten mee.
 
 ## Skills (use-based, RuneScape-stijl)
-Wat je doet, leveld: Zwaardvechten, Zwaar pantser, Boogschieten, Magie (per school), Smeden, Alchemie, Verzamelen (kruiden, erts, jacht), Stealth, Beestbinding, Handel. Hoger niveau geeft toegang tot betere recepten, items en perks.
+Overgenomen uit Wanderfell en aangevuld: 36 skills in vijf families (verzamelen, ambacht, rustig, avontuur, magie). Zie `data/skills.json`. Hoger niveau geeft toegang tot betere recepten, items en perks.
