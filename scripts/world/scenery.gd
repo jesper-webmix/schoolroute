@@ -1,10 +1,10 @@
 class_name Scenery
 ## Grote, goedkope blikvangers: verre bergen, een meer en een fort. Alles met weinig driehoeken.
 
-static func build(w: Node3D) -> void:
+static func build(w: Node3D, collide: bool) -> void:
 	_mountains(w)
 	_lake(w)
-	_fort(w)
+	_fort(w, collide)
 
 static func _mountains(w: Node3D) -> void:
 	var n := 180
@@ -96,15 +96,19 @@ const FORT_LAYOUT := [
 	["tower_round", Vector3(0, 0, 53), 0.0],
 ]
 
-static func _fort(w: Node3D) -> void:
+## Het zwaartepunt van de bouwwerken in lokale coordinaten; FORT_C is het zwaartepunt in de wereld.
+const FORT_CENTROID := Vector3(20, 0, 26)
+
+static func _fort(w: Node3D, collide: bool) -> void:
 	var scene := load("res://assets/models_game/modular_fort_01.glb") as PackedScene
 	if scene == null:
 		return
 	var kit := scene.instantiate()
 	var root := Node3D.new()
 	root.name = "Fort"
-	root.position = Vector3(w.FORT_C.x, w.FORT_H, w.FORT_C.y)
 	root.rotation.y = deg_to_rad(w.FORT_YAW)
+	var off := Basis(Vector3.UP, deg_to_rad(w.FORT_YAW)) * FORT_CENTROID
+	root.position = Vector3(w.FORT_C.x - off.x, w.FORT_H - 0.4, w.FORT_C.y - off.z)
 	for e in FORT_LAYOUT:
 		var src := kit.get_node_or_null("modular_fort_01_" + String(e[0])) as MeshInstance3D
 		if src == null:
@@ -114,5 +118,7 @@ static func _fort(w: Node3D) -> void:
 		mi.position = e[1]
 		mi.rotation.y = deg_to_rad(float(e[2]))
 		root.add_child(mi)
+		if collide:
+			mi.create_trimesh_collision()
 	kit.free()
 	w.add_child(root)

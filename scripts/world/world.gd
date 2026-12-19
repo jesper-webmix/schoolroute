@@ -4,14 +4,15 @@ extends Node3D
 const SIZE := 512.0
 const RES := 192
 const HEIGHT := 38.0
-const LAKE_C := Vector2(10, -30)
-const LAKE_R := 85.0
+const LAKE_C := Vector2(55, -20)
+const LAKE_R := 80.0
 const LAKE_FLOOR := -4.0
 const WATER_Y := 2.2
-const FORT_C := Vector2(-70, -125)
-const FORT_R := 58.0
+const FORT_C := Vector2(-45, -105)
+const FORT_R := 90.0
 const FORT_H := 13.0
 const FORT_YAW := 15.0
+const SPAWN := Vector2(-95, 55)
 # Zon in de HDRI (belfast_sunset): u=0.6045, v=0.488
 const SKY_SUN_U := 0.6045
 const SKY_SUN_V := 0.488
@@ -35,7 +36,7 @@ func _ready() -> void:
 	_setup_environment()
 	_build_terrain()
 	_scatter_trees()
-	Scenery.build(self)
+	Scenery.build(self, not menu_mode)
 	if menu_mode:
 		env.fog_density = 0.0005
 		env.fog_light_color = Color(0.95, 0.74, 0.52)
@@ -63,7 +64,8 @@ func _ready() -> void:
 		return
 	var player := preload("res://scripts/player/player.gd").new()
 	player.name = "Player"
-	var start := Vector3(0, height_at(0, 0) + 2.0, 0)
+	var sp := _dry_spawn()
+	var start := Vector3(sp.x, height_at(sp.x, sp.y) + 2.0, sp.y)
 	if Saves.has_pos:
 		start = Saves.active_pos
 	player.position = start
@@ -79,6 +81,16 @@ func height_at(x: float, z: float) -> float:
 	h = lerpf(h, FORT_H, 1.0 - smoothstep(FORT_R * 0.6, FORT_R, p.distance_to(FORT_C)))
 	return h
 
+## Eerste droge plek rond SPAWN (spiraal naar buiten), nooit in het water of op het fort.
+func _dry_spawn() -> Vector2:
+	for i in 60:
+		var a := i * 2.4
+		var r := i * 3.0
+		var p := SPAWN + Vector2(cos(a), sin(a)) * r
+		if height_at(p.x, p.y) > WATER_Y + 1.0 and height_at(p.x, p.y) < HEIGHT * 0.6:
+			return p
+	return SPAWN
+
 func make_terrain_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/terrain.gdshader")
@@ -90,7 +102,7 @@ func make_terrain_material() -> ShaderMaterial:
 
 func _blocked(x: float, z: float) -> bool:
 	var p := Vector2(x, z)
-	return p.distance_to(LAKE_C) < LAKE_R * 1.15 or p.distance_to(FORT_C) < FORT_R * 0.9 or p.distance_to(Vector2(-95, 55)) < 40.0
+	return p.distance_to(LAKE_C) < LAKE_R * 1.15 or p.distance_to(FORT_C) < FORT_R * 0.9 or p.distance_to(SPAWN) < 40.0
 
 func _setup_environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -150,7 +162,7 @@ func _orbit(delta: float) -> void:
 	var p := Vector3(-95.0 + sin(menu_angle) * 14.0, 0, 55.0 + cos(menu_angle * 0.7) * 6.0)
 	p.y = height_at(p.x, p.z) + 7.5
 	menu_cam.position = p
-	menu_cam.look_at(Vector3(FORT_C.x + 18.0, FORT_H + 7.0, FORT_C.y + 10.0))
+	menu_cam.look_at(Vector3(FORT_C.x, FORT_H + 9.0, FORT_C.y))
 
 func _process(delta: float) -> void:
 	if menu_mode:
@@ -207,30 +219,47 @@ func _scatter_trees() -> void:
 	forest_noise.seed = 7
 	forest_noise.frequency = 0.012
 	var firs: Array[Transform3D] = []
+	var dead: Array[Transform3D] = []
+	var stumps: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
 	var half := SIZE * 0.5
-	for i in 2600:
+	var max_firs := int(520 * density)
+	var max_dead := int(90 * density)
+	var max_rocks := int(150 * density)
+	for i in 4200:
 		var x := rng.randf_range(-half, half)
 		var z := rng.randf_range(-half, half)
-		if Vector2(x, z).length() < 10.0 or _blocked(x, z):
+		if Vector2(x, z).length() < 6.0 or _blocked(x, z):
 			continue
 		var h := height_at(x, z)
+		if h < WATER_Y + 0.6:
+			continue
 		var slope := _slope_at(x, z)
-		if h < HEIGHT * 0.62 and slope < 0.55 and forest_noise.get_noise_2d(x, z) > -0.05 and firs.size() < int(750 * density):
-			var sc := rng.randf_range(0.55, 1.05)
-			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc)
-			firs.append(Transform3D(basis, Vector3(x, h - 0.2, z)))
-		elif slope > 0.3 and rocks.size() < int(160 * density):
+		var fn := forest_noise.get_noise_2d(x, z)
+		var yaw := rng.randf() * TAU
+		if h < HEIGHT * 0.62 and slope < 0.55 and fn > -0.05 and firs.size() < max_firs:
+			var sc := rng.randf_range(0.6, 1.15)
+			var b := Basis(Vector3.UP, yaw).rotated(Vector3.RIGHT, rng.randf_range(-0.03, 0.03)).scaled(Vector3.ONE * sc)
+			firs.append(Transform3D(b, Vector3(x, h - 0.25, z)))
+		elif h < HEIGHT * 0.7 and slope < 0.6 and fn > -0.3 and dead.size() < max_dead and rng.randf() < 0.5:
+			var sc3 := rng.randf_range(0.5, 0.9)
+			dead.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc3), Vector3(x, h - 0.2, z)))
+		elif slope < 0.4 and stumps.size() < int(40 * density) and rng.randf() < 0.2:
+			stumps.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * rng.randf_range(1.0, 1.8)), Vector3(x, h - 0.05, z)))
+		elif slope > 0.3 and rocks.size() < max_rocks:
 			var sc2 := rng.randf_range(1.2, 3.4)
-			var b2 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc2, sc2 * rng.randf_range(0.8, 1.2), sc2))
+			var b2 := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc2)
 			rocks.append(Transform3D(b2, Vector3(x, h - 0.15 * sc2, z)))
+	var col := "" if menu_mode else "trunk"
 	var fir_meshes: Array[Mesh] = []
-	for i in 4:
-		fir_meshes.append(Conifer.make(100 + i, 14.0 + i * 2.0))
-	Scatter.place(self, fir_meshes, firs, rng, true, 700.0)
+	for i in 5:
+		fir_meshes.append(Conifer.make(100 + i, 13.0 + i * 2.2))
+	Scatter.place(self, fir_meshes, firs, rng, true, 800.0, col, 0.16, 0.45)
+	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/fir_tree_01.glb"), dead, rng, true, 600.0, col, 0.0, 0.5)
+	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/tree_stump_01.glb"), stumps, rng, true, 300.0, "" if menu_mode else "rock")
 	var rock_meshes := Scatter.meshes_of("res://assets/models_game/boulder_01.glb")
 	rock_meshes.append_array(Scatter.meshes_of("res://assets/models_game/rock_moss_set_01.glb"))
-	Scatter.place(self, rock_meshes, rocks, rng, true, 380.0)
+	Scatter.place(self, rock_meshes, rocks, rng, true, 500.0, "" if menu_mode else "rock")
 
 func _slope_at(x: float, z: float) -> float:
 	var e := 2.0
