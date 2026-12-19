@@ -6,16 +6,16 @@ from PIL import Image, ImageDraw
 
 N = 512
 random.seed(5)
-img = Image.new("RGB", (N, N), (10, 30, 14))
+img = Image.new("RGB", (N, N), (34, 66, 30))
 d = ImageDraw.Draw(img)
 for _ in range(9000):
     x, y = random.uniform(0, N), random.uniform(0, N)
     ang = math.radians(90 + random.uniform(-38, 38))
     ln = random.uniform(10, 34)
     t = random.random()
-    col = (int(16 + 50 * t), int(48 + 78 * t), int(18 + 30 * t))
+    col = (int(30 + 70 * t), int(70 + 90 * t), int(26 + 36 * t))
     if random.random() < 0.05:
-        col = (int(70 + 40 * t), int(78 + 40 * t), int(30 + 20 * t))  # droge naalden
+        col = (int(96 + 40 * t), int(92 + 36 * t), int(44 + 20 * t))  # droge naalden
     w = random.choice([1, 1, 2])
     for dx in (-N, 0, N):
         for dy in (-N, 0, N):

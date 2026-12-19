@@ -12,6 +12,26 @@ static func meshes_of(path: String) -> Array[Mesh]:
 	root.free()
 	return out
 
+## Zoals meshes_of, maar zonder oppervlakken waarvan de materiaalnaam een van de woorden bevat
+## (bijv. "twig": naaldrestanten die zonder alpha-kanaal vreemd renderen).
+static func meshes_without(path: String, words: Array) -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	for m in meshes_of(path):
+		var nm := ArrayMesh.new()
+		for i in m.get_surface_count():
+			var mat := m.surface_get_material(i)
+			var skip := false
+			for wd in words:
+				if mat != null and String(mat.resource_name).contains(wd):
+					skip = true
+			if skip:
+				continue
+			nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(i))
+			nm.surface_set_material(nm.get_surface_count() - 1, mat)
+		if nm.get_surface_count() > 0:
+			out.append(nm)
+	return out
+
 static func _collect(n: Node, out: Array[Mesh]) -> void:
 	if n is MeshInstance3D and n.mesh:
 		out.append(n.mesh)

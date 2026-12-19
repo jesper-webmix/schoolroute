@@ -16,7 +16,8 @@ static func _materials() -> void:
 	_fmat.normal_texture = load("res://assets/textures/needles_nor.png")
 	_fmat.normal_scale = 1.2
 	_fmat.uv1_scale = Vector3(3, 1, 1)
-	_fmat.albedo_color = Color(0.74, 0.80, 0.70)
+	_fmat.backlight_enabled = true
+	_fmat.backlight = Color(0.16, 0.24, 0.10)
 	_fmat.roughness = 0.92
 	_fmat.metallic_specular = 0.0
 	_fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -70,7 +71,7 @@ static func make(seed_value: int, height := 14.0) -> ArrayMesh:
 			ring.append(Vector3(cos(a) * rr, yy, sin(a) * rr))
 		var apex := Vector3(0, y0 + tier_h, 0)
 		var inner := Vector3(0, y0 - droop * 0.1, 0)
-		var dark := Color(0.38, 0.55, 0.36).lerp(Color(0.62, 0.80, 0.52), f)
+		var dark := Color(0.50, 0.60, 0.46).lerp(Color(0.70, 0.82, 0.58), f)
 		var light := dark.lightened(0.25)
 		for i in ring_n:
 			var p0 := ring[i]

@@ -272,19 +272,53 @@ func _scatter_trees() -> void:
 			dead.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc3), Vector3(x, h - 0.2, z)))
 		elif slope < 0.4 and stumps.size() < int(40 * density) and rng.randf() < 0.2:
 			stumps.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * rng.randf_range(1.0, 1.8)), Vector3(x, h - 0.05, z)))
-		elif slope < 0.45 and fn > -0.2 and bushes.size() < int(260 * density) and rng.randf() < 0.55:
-			var sc4 := rng.randf_range(0.8, 1.7)
-			bushes.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc4), Vector3(x, h - 0.1, z)))
 		elif slope > 0.3 and rocks.size() < max_rocks:
 			var sc2 := rng.randf_range(1.2, 3.4)
 			var b2 := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc2)
 			rocks.append(Transform3D(b2, Vector3(x, h - 0.15 * sc2, z)))
+	# struiken in groepjes, vooral aan bosranden en langs open plekken, niet gelijkmatig verspreid
+	var bush_noise := FastNoiseLite.new()
+	bush_noise.seed = 31
+	bush_noise.frequency = 0.018
+	var want := int(260 * density)
+	var tries := 0
+	while bushes.size() < want and tries < 6000:
+		tries += 1
+		var cx := rng.randf_range(-half, half)
+		var cz := rng.randf_range(-half, half)
+		if _blocked(cx, cz):
+			continue
+		var edge := absf(forest_noise.get_noise_2d(cx, cz) - 0.05)  # klein = bosrand
+		if edge > 0.24 or bush_noise.get_noise_2d(cx, cz) < -0.2:
+			continue
+		var ch := height_at(cx, cz)
+		if ch < WATER_Y + 0.8 or ch > HEIGHT * 0.6 or _slope_at(cx, cz) > 0.45:
+			continue
+		for k in rng.randi_range(2, 6):
+			var bx := cx + rng.randf_range(-4.5, 4.5)
+			var bz := cz + rng.randf_range(-4.5, 4.5)
+			if _blocked(bx, bz):
+				continue
+			var bh := height_at(bx, bz)
+			if bh < WATER_Y + 0.6:
+				continue
+			var sc4 := rng.randf_range(0.7, 1.6)
+			bushes.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc4), Vector3(bx, bh - 0.1, bz)))
+	if OS.get_environment("HOLLOWMARCH_DEBUG") != "":
+		var grid: Array = []
+		for i in 64:
+			grid.append(0)
+		for t in bushes:
+			grid[clampi(int((t.origin.z + half) / SIZE * 8.0), 0, 7) * 8 + clampi(int((t.origin.x + half) / SIZE * 8.0), 0, 7)] += 1
+		print("[debug] struiken: ", bushes.size(), " bomen: ", firs.size(), " dood: ", dead.size())
+		for r in 8:
+			print("[debug] ", grid.slice(r * 8, r * 8 + 8))
 	var col := "" if menu_mode else "trunk"
 	var fir_meshes: Array[Mesh] = []
 	for i in 5:
 		fir_meshes.append(Conifer.make(100 + i, 13.0 + i * 2.2))
 	Scatter.place(self, fir_meshes, firs, rng, true, 800.0, col, 0.16, 0.45)
-	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/fir_tree_01.glb"), dead, rng, true, 600.0, col, 0.0, 0.5)
+	Scatter.place(self, Scatter.meshes_without("res://assets/models_game/fir_tree_01.glb", ["twig"]), dead, rng, true, 600.0, col, 0.0, 0.5)
 	Scatter.place(self, Scatter.meshes_of("res://assets/models_game/tree_stump_01.glb"), stumps, rng, true, 300.0, "" if menu_mode else "rock")
 	var bush_meshes: Array[Mesh] = []
 	for i in 4:

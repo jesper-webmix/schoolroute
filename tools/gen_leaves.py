@@ -5,16 +5,16 @@ from PIL import Image, ImageDraw
 
 N = 512
 random.seed(11)
-img = Image.new("RGB", (N, N), (14, 36, 12))
+img = Image.new("RGB", (N, N), (40, 58, 24))
 d = ImageDraw.Draw(img)
 for _ in range(2600):
     x, y = random.uniform(0, N), random.uniform(0, N)
     a = random.uniform(0, math.pi)
     l, w = random.uniform(14, 28), random.uniform(5, 10)
     t = random.random()
-    col = (int(26 + 60 * t), int(66 + 90 * t), int(22 + 34 * t))
-    if random.random() < 0.04:
-        col = (int(120 + 60 * t), int(80 + 30 * t), int(24))
+    col = (int(48 + 70 * t), int(66 + 62 * t), int(26 + 26 * t))
+    if random.random() < 0.05:
+        col = (int(110 + 40 * t), int(96 + 30 * t), int(40))
     pts = []
     for k in range(10):
         s = k / 9
