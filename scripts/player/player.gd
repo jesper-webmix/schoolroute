@@ -16,6 +16,9 @@ var body: Node3D
 var anim: AnimationPlayer
 var was_on_floor := true
 var land_t := 0.0
+var step_dist := 0.0
+var sfx_step: AudioStreamPlayer3D
+var step_cache := {}
 
 func _ready() -> void:
 	_bind("move_forward", KEY_W); _bind("move_back", KEY_S)
@@ -36,6 +39,10 @@ func _ready() -> void:
 	anim = _find_anim(body)
 	if anim:
 		anim.play("idle")
+	sfx_step = AudioStreamPlayer3D.new()
+	sfx_step.unit_size = 8.0
+	sfx_step.volume_db = -4.0
+	add_child(sfx_step)
 	cam_pivot = Node3D.new()
 	cam_pivot.position.y = 1.6
 	add_child(cam_pivot)
@@ -122,5 +129,48 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP
 	if move.length() > 0.1:
 		body.rotation.y = lerp_angle(body.rotation.y, atan2(-move.x, -move.z), 12.0 * delta)
+	var was_air := not is_on_floor()
+	var vy_before := velocity.y
+	var jumped := is_on_floor() and Input.is_action_just_pressed("jump")
 	move_and_slide()
+	_update_sounds(delta, jumped, was_air and is_on_floor(), vy_before)
 	_update_animation(delta)
+
+func _surface() -> String:
+	var w := get_parent()
+	if w and w.has_method("path_cov") and w.path_cov(global_position.x, global_position.z) > 0.5:
+		return "dirt"
+	return "grass"
+
+func _sfx(name: String) -> AudioStream:
+	if not step_cache.has(name):
+		step_cache[name] = load("res://assets/audio/sfx/%s.ogg" % name)
+	return step_cache[name]
+
+func _play_sfx(name: String, db: float, pitch: float) -> void:
+	var s := _sfx(name)
+	if s == null:
+		return
+	sfx_step.stream = s
+	sfx_step.volume_db = db
+	sfx_step.pitch_scale = pitch
+	sfx_step.play()
+
+func _update_sounds(delta: float, jumped: bool, landed: bool, vy: float) -> void:
+	if jumped:
+		_play_sfx("jump", -8.0, randf_range(0.95, 1.05))
+		return
+	if landed and vy < -4.0:
+		_play_sfx("land_" + _surface(), -2.0, randf_range(0.95, 1.05))
+		step_dist = 0.0
+		return
+	var hspeed := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and hspeed > 0.5:
+		step_dist += hspeed * delta
+		var stride := 1.9 if hspeed > 6.5 else 1.5
+		if step_dist >= stride:
+			step_dist = 0.0
+			var loud := -2.0 if hspeed > 6.5 else -6.0
+			_play_sfx("step_%s_%d" % [_surface(), randi_range(1, 4)], loud, randf_range(0.92, 1.08))
+	elif not is_on_floor():
+		step_dist = 0.0

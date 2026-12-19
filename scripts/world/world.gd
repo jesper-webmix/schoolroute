@@ -80,6 +80,10 @@ func _ready() -> void:
 		start = Saves.active_pos
 	player.position = start
 	add_child(player)
+	var amb := Ambience.new()
+	amb.name = "Ambience"
+	add_child(amb)
+	amb.setup(self, player)
 	add_child(preload("res://scripts/ui/hud.gd").new())
 	add_child(preload("res://scripts/ui/pause_menu.gd").new())
 

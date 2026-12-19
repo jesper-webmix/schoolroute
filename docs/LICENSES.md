@@ -22,3 +22,6 @@ Geen juridisch advies. Controleer bij een commerciele release de actuele voorwaa
 ## Bewust niet gebruikt
 - GDQuest third-person controller (personage en kunst): CC-BY-NC-SA, niet-commercieel. Niet geschikt voor een commerciele game.
 - Mixamo: vereist een Adobe-account.
+
+## Geluid en muziek (eigen werk)
+Alle geluiden (`assets/audio/sfx/`, gemaakt met `tools/make_sfx.py`) en beide nummers (`theme.ogg`, `explore.ogg`, gemaakt met `tools/compose_theme.py` en `tools/compose_explore.py`) zijn zelf gesynthetiseerd. Geen externe samples.
