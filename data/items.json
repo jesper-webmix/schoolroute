@@ -1,0 +1,6 @@
+[
+ {"id":"wolf_jawbone","name":"Kaakbot van een holenwolf","type":"material","rarity":"uncommon","weight":0.5,"used_in":["smithing","trophy"]},
+ {"id":"mosstoad_gall","name":"Gal van een mosspad","type":"material","rarity":"rare","weight":0.1,"used_in":["alchemy"]},
+ {"id":"moonpetal","name":"Maanblad","type":"herb","rarity":"common","weight":0.05,"used_in":["alchemy"]},
+ {"id":"iron_sword","name":"IJzeren zwaard","type":"weapon","tier":"common","slots":1,"damage":12,"weight":3.0}
+]

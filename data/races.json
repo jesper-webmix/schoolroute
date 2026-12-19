@@ -1,0 +1,8 @@
+[
+ {"id":"marcher","name":"Marcher","bonuses":{"skill_xp_mult":1.10},"weakness":null},
+ {"id":"velder","name":"Velder","bonuses":{"skill_archery":5,"night_vision":true,"skill_nature_magic":5},"weakness":{"iron_damage_taken_mult":1.25,"max_hp_mult":0.9}},
+ {"id":"kharn","name":"Kharn","bonuses":{"skill_smithing":5,"carry_capacity_mult":1.2,"damage_taken_mult":0.95},"weakness":{"move_speed_mult":0.93,"skill_stealth":-5}},
+ {"id":"mirrin","name":"Mirrin","bonuses":{"drop_quality_mult":1.1,"skill_stealth":5,"trade_price_mult":1.1},"weakness":{"max_hp_mult":0.85}},
+ {"id":"gruun","name":"Gruun","bonuses":{"skill_melee":5,"max_hp_mult":1.15,"beast_bind_tier":1},"weakness":{"skill_magic":-5}},
+ {"id":"ashborn","name":"Ashborn","bonuses":{"skill_shadow_magic":5,"skill_fire_magic":5,"hollow_resist":0.5},"weakness":{"sunkrown_price_mult":1.25}}
+]

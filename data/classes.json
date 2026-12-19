@@ -1,0 +1,8 @@
+[
+ {"id":"vanguard","name":"Vanguard","start_skills":{"melee":10,"heavy_armor":10,"shield":5}},
+ {"id":"ranger","name":"Ranger","start_skills":{"archery":10,"traps":5,"gathering":5}},
+ {"id":"arcanist","name":"Arcanist","start_skills":{"fire_magic":8,"ice_magic":8,"lightning_magic":4}},
+ {"id":"alchemist","name":"Alchemist","start_skills":{"alchemy":10,"throwing":8,"gathering":5}},
+ {"id":"beastcaller","name":"Beastcaller","start_skills":{"beast_binding":10,"gathering":5,"melee":5}},
+ {"id":"shadeblade","name":"Shadeblade","start_skills":{"daggers":10,"stealth":10,"poison":5}}
+]

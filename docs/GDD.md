@@ -12,7 +12,13 @@ Werktitel. *Marches* zijn grensgebieden; *hollow* is de holte waaruit het kwaad 
 - Wisselbare 1e/3e persoon (V), zoals Skyrim.
 - Singleplayer. Architectuur multiplayer-klaar: game-state gescheiden van input en presentatie, speler-acties als commands, entiteiten met stabiele ID's.
 
-## Kernsystemen (te specificeren in eigen notes)
+## Details
+- Wereld, facties en verhaal: `world-and-story.md`
+- Races, classes, gevecht en skills: `races-and-classes.md`
+- Items, drops en progressie: `items-and-loot.md`
+- Data (engine-onafhankelijk): `../data/*.json`
+
+## Kernsystemen
 | Systeem | Kern |
 |---|---|
 | Races | 5-6 eigen races, elk met passieve bonus en lore |
@@ -40,5 +46,6 @@ Engine is niet de bottleneck, assets zijn dat. Bronnen: Poly Haven (CC0), Quixel
 
 ## Open vragen
 - Naam definitief maken
-- Races en lore (volgende grilling-ronde)
-- Gevechtsstijl (real-time actie of tab-target?)
+- Namen van regio's, personages en de Hollow-wezens
+- Magie-schoolsysteem en companion-details
+- Gevecht: hoe zwaar is combo/dodge (Skyrim-licht of Witcher-actief)
