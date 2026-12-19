@@ -49,3 +49,8 @@ Engine is niet de bottleneck, assets zijn dat. Bronnen: Poly Haven (CC0), Quixel
 - Namen van regio's, personages en de Hollow-wezens
 - Magie-schoolsysteem en companion-details
 - Gevecht: hoe zwaar is combo/dodge (Skyrim-licht of Witcher-actief)
+
+## Nog te verbeteren (opgemerkt bij testen)
+- **Het fort** is nu een losse set muren zonder samenhang: het is geen ruine en geen echt fort. Kiezen: (a) een echt ruine met instortingen, puin, begroeiing en ontbrekende stukken, of (b) een samenhangend ommuurd fort met binnenplaats, poort en torens. Stappen: ander plattegrond, puin- en mosassets, binnenruimte, wegen erheen.
+- Dennen zijn procedureel en gestileerd, geen scans.
+- Speler is een placeholder-capsule.
